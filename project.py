@@ -1720,3 +1720,1054 @@ if st.session_state.game_started:
             st.session_state.feedback = ""
 
             st.rerun()
+import streamlit as st
+from datetime import date
+
+# ==========================================
+# PAGE SETTINGS
+# ==========================================
+
+st.set_page_config(
+    page_title="My To-Do List",
+    page_icon="📝",
+    layout="centered"
+)
+
+# ==========================================
+# CUSTOM DESIGN
+# ==========================================
+
+st.markdown("""
+<style>
+.stApp {
+    background: linear-gradient(135deg, #07152f, #102b50, #172f55);
+    color: white;
+}
+
+h1, h2, h3, p, label {
+    color: white !important;
+}
+
+.main-title {
+    text-align: center;
+    font-size: 42px;
+    font-weight: 900;
+    color: #ffffff;
+    text-shadow: 0 0 15px #60a5fa;
+    margin-bottom: 5px;
+}
+
+.subtitle {
+    text-align: center;
+    color: #b9d7ff !important;
+    margin-bottom: 30px;
+}
+
+.task-card {
+    background: rgba(255,255,255,0.09);
+    border: 1px solid rgba(147,197,253,0.35);
+    border-radius: 15px;
+    padding: 15px;
+    margin: 10px 0;
+}
+
+div.stButton > button {
+    background: linear-gradient(90deg, #2563eb, #60a5fa);
+    color: white;
+    border: none;
+    border-radius: 12px;
+    font-weight: bold;
+    transition: 0.3s;
+}
+
+div.stButton > button:hover {
+    background: linear-gradient(90deg, #60a5fa, #93c5fd);
+    color: #07152f;
+    box-shadow: 0 0 15px #60a5fa;
+    transform: translateY(-2px);
+}
+
+div[data-testid="stFormSubmitButton"] button {
+    background: linear-gradient(90deg, #2563eb, #60a5fa);
+    color: white;
+    border-radius: 12px;
+    font-weight: bold;
+    border: none;
+}
+
+div[data-testid="stMetric"] {
+    background: rgba(255,255,255,0.08);
+    padding: 15px;
+    border-radius: 15px;
+    border: 1px solid rgba(147,197,253,0.3);
+}
+
+hr {
+    border-color: #41658f;
+}
+</style>
+""", unsafe_allow_html=True)
+
+# ==========================================
+# SESSION STATE
+# ==========================================
+
+if "tasks" not in st.session_state:
+    st.session_state.tasks = []
+
+if "task_counter" not in st.session_state:
+    st.session_state.task_counter = 0
+
+# ==========================================
+# HEADER
+# ==========================================
+
+st.markdown(
+    '<div class="main-title">📝 MY TO-DO LIST</div>',
+    unsafe_allow_html=True
+)
+
+st.markdown(
+    '<p class="subtitle">Plan your day. Focus on your goals. Make it happen! ✨</p>',
+    unsafe_allow_html=True
+)
+
+st.divider()
+
+# ==========================================
+# PROGRESS TRACKER
+# ==========================================
+
+total_tasks = len(st.session_state.tasks)
+
+completed_tasks = sum(
+    1 for task in st.session_state.tasks
+    if task["completed"]
+)
+
+remaining_tasks = total_tasks - completed_tasks
+
+progress = (
+    completed_tasks / total_tasks
+    if total_tasks > 0 else 0
+)
+
+col1, col2, col3 = st.columns(3)
+
+col1.metric("📋 Total Tasks", total_tasks)
+col2.metric("✅ Completed", completed_tasks)
+col3.metric("⏳ Remaining", remaining_tasks)
+
+st.write("### 🌟 Your Daily Progress")
+
+st.progress(progress)
+
+st.caption(f"You have completed {int(progress * 100)}% of your tasks!")
+
+st.divider()
+
+# ==========================================
+# ADD NEW TASK
+# ==========================================
+
+st.subheader("➕ Add a New Task")
+
+with st.form("add_task_form", clear_on_submit=True):
+
+    task_name = st.text_input(
+        "What do you need to do?",
+        placeholder="e.g. Finish my biology homework..."
+    )
+
+    task_description = st.text_area(
+        "Description (optional)",
+        placeholder="Add some details about your task..."
+    )
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        category = st.selectbox(
+            "📂 Category",
+            [
+                "📚 Study",
+                "🏠 Personal",
+                "💻 Project",
+                "🎯 Goals",
+                "⭐ Other"
+            ]
+        )
+
+    with col2:
+        priority = st.selectbox(
+            "⚡ Priority",
+            [
+                "🔴 High",
+                "🟡 Medium",
+                "🟢 Low"
+            ]
+        )
+
+    deadline = st.date_input(
+        "📅 Deadline",
+        value=date.today()
+    )
+
+    add_task = st.form_submit_button(
+        "✨ ADD TASK",
+        use_container_width=True
+    )
+
+    if add_task:
+
+        if task_name.strip():
+
+            st.session_state.task_counter += 1
+
+            st.session_state.tasks.append({
+                "id": st.session_state.task_counter,
+                "name": task_name.strip(),
+                "description": task_description.strip(),
+                "category": category,
+                "priority": priority,
+                "deadline": deadline,
+                "completed": False
+            })
+
+            st.success("🎉 Your task has been added!")
+
+        else:
+            st.warning("Please enter a task name.")
+
+# ==========================================
+# TASK FILTER
+# ==========================================
+
+st.divider()
+
+st.subheader("📌 My Tasks")
+
+filter_option = st.selectbox(
+    "Filter your tasks",
+    [
+        "All Tasks",
+        "Incomplete",
+        "Completed"
+    ]
+)
+
+sort_option = st.selectbox(
+    "Sort by",
+    [
+        "Recently Added",
+        "Deadline",
+        "Priority"
+    ]
+)
+
+# ==========================================
+# SORT TASKS
+# ==========================================
+
+tasks = st.session_state.tasks.copy()
+
+if sort_option == "Deadline":
+    tasks.sort(key=lambda x: x["deadline"])
+
+elif sort_option == "Priority":
+    priority_order = {
+        "🔴 High": 1,
+        "🟡 Medium": 2,
+        "🟢 Low": 3
+    }
+
+    tasks.sort(
+        key=lambda x: priority_order[x["priority"]]
+    )
+
+else:
+    tasks.reverse()
+
+# ==========================================
+# DISPLAY TASKS
+# ==========================================
+
+if filter_option == "Incomplete":
+    tasks = [t for t in tasks if not t["completed"]]
+
+elif filter_option == "Completed":
+    tasks = [t for t in tasks if t["completed"]]
+
+if not tasks:
+
+    st.info("🌈 No tasks here yet. Add a new task above!")
+
+else:
+
+    for task in tasks:
+
+        st.markdown('<div class="task-card">', unsafe_allow_html=True)
+
+        col1, col2 = st.columns([5, 1])
+
+        with col1:
+
+            if task["completed"]:
+                st.markdown(
+                    f"### ~~{task['name']}~~"
+                )
+                st.caption("✅ Completed")
+
+            else:
+                st.markdown(f"### {task['name']}")
+
+            if task["description"]:
+                st.write(task["description"])
+
+            st.caption(
+                f"{task['category']}  |  "
+                f"{task['priority']}  |  "
+                f"📅 {task['deadline'].strftime('%d %b %Y')}"
+            )
+
+            if not task["completed"] and task["deadline"] < date.today():
+                st.warning("⚠️ This task is overdue!")
+
+        with col2:
+
+            if not task["completed"]:
+
+                if st.button(
+                    "✅ Done",
+                    key=f"done_{task['id']}"
+                ):
+
+                    for t in st.session_state.tasks:
+                        if t["id"] == task["id"]:
+                            t["completed"] = True
+
+                    st.rerun()
+
+            else:
+
+                if st.button(
+                    "↩️ Undo",
+                    key=f"undo_{task['id']}"
+                ):
+
+                    for t in st.session_state.tasks:
+                        if t["id"] == task["id"]:
+                            t["completed"] = False
+
+                    st.rerun()
+
+            if st.button(
+                "🗑️ Delete",
+                key=f"delete_{task['id']}"
+            ):
+
+                st.session_state.tasks = [
+                    t for t in st.session_state.tasks
+                    if t["id"] != task["id"]
+                ]
+
+                st.rerun()
+
+        st.markdown('</div>', unsafe_allow_html=True)
+
+# ==========================================
+# CLEAR COMPLETED TASKS
+# ==========================================
+
+st.divider()
+
+st.subheader("🧹 Clean Up")
+
+if completed_tasks > 0:
+
+    if st.button(
+        "🗑️ CLEAR ALL COMPLETED TASKS",
+        use_container_width=True
+    ):
+
+        st.session_state.tasks = [
+            task for task in st.session_state.tasks
+            if not task["completed"]
+        ]
+
+        st.success("Completed tasks cleared!")
+        st.rerun()
+
+else:
+    st.caption("You don't have any completed tasks to clear yet.")
+
+# ==========================================
+# FOOTER
+# ==========================================
+
+st.divider()
+
+st.markdown(
+    """
+    <div style="text-align:center; padding:15px;">
+        <h3>💙 Keep Going!</h3>
+        <p style="color:#b9d7ff;">
+            Every small step brings you closer to your goals.
+        </p>
+        <p>✨ Stay organized. Stay productive. ✨</p>
+    </div>
+    """,
+    unsafe_allow_html=True
+)
+
+
+import streamlit as st
+import pandas as pd
+import csv
+import io
+from datetime import date
+
+# =====================================================
+# PAGE SETTINGS
+# =====================================================
+
+st.set_page_config(
+    page_title="Student Money Manager",
+    page_icon="💸",
+    layout="centered"
+)
+
+# =====================================================
+# CUSTOM CSS
+# =====================================================
+
+st.markdown("""
+<style>
+
+.stApp {
+    background: linear-gradient(
+        135deg,
+        #080d25,
+        #111b3b,
+        #1d2450
+    );
+    color: white;
+}
+
+h1, h2, h3, h4, p, label {
+    color: white !important;
+}
+
+.main-title {
+    text-align: center;
+    font-size: 38px;
+    font-weight: 900;
+    color: #ffffff;
+    text-shadow: 0 0 15px #a78bfa;
+}
+
+.subtitle {
+    text-align: center;
+    color: #c4b5fd !important;
+    font-size: 16px;
+    margin-bottom: 25px;
+}
+
+div[data-testid="stMetric"] {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(167,139,250,0.3);
+    padding: 15px;
+    border-radius: 18px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+}
+
+div[data-testid="stMetricLabel"] {
+    color: #c4b5fd !important;
+}
+
+div[data-testid="stMetricValue"] {
+    color: white !important;
+}
+
+div.stButton > button {
+    background: linear-gradient(90deg, #7c3aed, #a78bfa);
+    color: white;
+    border: none;
+    border-radius: 12px;
+    font-weight: bold;
+    transition: 0.3s;
+}
+
+div.stButton > button:hover {
+    background: linear-gradient(90deg, #a78bfa, #c4b5fd);
+    color: #111827;
+    box-shadow: 0 0 15px #a78bfa;
+    transform: translateY(-2px);
+}
+
+div[data-testid="stFormSubmitButton"] button {
+    background: linear-gradient(90deg, #7c3aed, #a78bfa);
+    color: white;
+    border-radius: 12px;
+    font-weight: bold;
+    border: none;
+}
+
+div[data-testid="stDownloadButton"] button {
+    background: linear-gradient(90deg, #059669, #34d399);
+    color: white;
+    border-radius: 12px;
+    font-weight: bold;
+    border: none;
+}
+
+div[data-baseweb="tab-list"] {
+    gap: 5px;
+}
+
+button[data-baseweb="tab"] {
+    color: #c4b5fd !important;
+}
+
+button[data-baseweb="tab"][aria-selected="true"] {
+    color: white !important;
+    border-bottom-color: #a78bfa !important;
+}
+
+hr {
+    border-color: rgba(167,139,250,0.3);
+}
+
+.transaction-card {
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(167,139,250,0.25);
+    border-radius: 15px;
+    padding: 15px;
+    margin-bottom: 10px;
+}
+
+.small-caption {
+    color: #c4b5fd;
+    font-size: 13px;
+}
+
+</style>
+""", unsafe_allow_html=True)
+
+# =====================================================
+# SESSION STATE
+# =====================================================
+
+if "transactions" not in st.session_state:
+    st.session_state.transactions = []
+
+if "transaction_counter" not in st.session_state:
+    st.session_state.transaction_counter = 0
+
+# =====================================================
+# HELPER FUNCTIONS
+# =====================================================
+
+def format_money(amount):
+    return "Rp " + f"{amount:,.0f}".replace(",", ".")
+
+
+def get_totals():
+    transactions = st.session_state.transactions
+
+    income = sum(
+        t["amount"] for t in transactions
+        if t["type"] == "Income"
+    )
+
+    expenses = sum(
+        t["amount"] for t in transactions
+        if t["type"] == "Expense"
+    )
+
+    balance = income - expenses
+
+    return income, expenses, balance
+
+
+def get_dataframe():
+    return pd.DataFrame(st.session_state.transactions)
+
+
+# =====================================================
+# HEADER
+# =====================================================
+
+st.markdown(
+    '<div class="main-title">💸 STUDENT MONEY MANAGER</div>',
+    unsafe_allow_html=True
+)
+
+st.markdown(
+    '<p class="subtitle">Track your money. Manage your spending. Build better habits. ✨</p>',
+    unsafe_allow_html=True
+)
+
+st.divider()
+
+# =====================================================
+# NAVIGATION
+# =====================================================
+
+dashboard_tab, record_tab, history_tab, data_tab = st.tabs([
+    "🏠 Money Dashboard",
+    "➕ Record a Transaction",
+    "📜 Transaction History",
+    "📊 Your Data"
+])
+
+# =====================================================
+# MONEY DASHBOARD
+# =====================================================
+
+with dashboard_tab:
+
+    st.subheader("👋 Welcome to Your Money Dashboard!")
+
+    st.write("Here is an overview of your money.")
+
+    income, expenses, balance = get_totals()
+
+    total_transactions = len(st.session_state.transactions)
+
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        st.metric(
+            "💰 Total Balance",
+            format_money(balance)
+        )
+
+    with col2:
+        st.metric(
+            "📈 Total Income",
+            format_money(income)
+        )
+
+    with col3:
+        st.metric(
+            "📉 Total Expenses",
+            format_money(expenses)
+        )
+
+    st.divider()
+
+    st.subheader("✨ Financial Overview")
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+
+        st.markdown("### 💵 Your Money")
+
+        if income == 0 and expenses == 0:
+            st.info("Start recording transactions to see your financial overview.")
+
+        else:
+
+            overview = pd.DataFrame({
+                "Type": ["Income", "Expenses"],
+                "Amount": [income, expenses]
+            })
+
+            st.bar_chart(
+                overview,
+                x="Type",
+                y="Amount"
+            )
+
+    with col2:
+
+        st.markdown("### 📌 Quick Statistics")
+
+        st.metric(
+            "🧾 Total Transactions",
+            total_transactions
+        )
+
+        if income > 0:
+            savings_rate = max(0, (balance / income) * 100)
+
+            st.metric(
+                "🌱 Remaining Income",
+                f"{savings_rate:.1f}%"
+            )
+
+        else:
+            st.metric(
+                "🌱 Remaining Income",
+                "0%"
+            )
+
+        if balance > 0:
+            st.success("🎉 Your balance is positive. Keep it up!")
+
+        elif balance < 0:
+            st.warning("⚠️ Your expenses are higher than your income.")
+
+        else:
+            st.info("Your financial journey starts here!")
+
+    st.divider()
+
+    st.subheader("🕒 Recent Transactions")
+
+    if st.session_state.transactions:
+
+        recent = sorted(
+            st.session_state.transactions,
+            key=lambda x: (x["date"], x["id"]),
+            reverse=True
+        )[:5]
+
+        for t in recent:
+
+            symbol = "🟢 +" if t["type"] == "Income" else "🔴 -"
+
+            st.markdown(
+                f"""
+                <div class="transaction-card">
+                    <b>{t['category']} · {t['name']}</b>
+                    <br>
+                    <span class="small-caption">{t['date']}</span>
+                    <br>
+                    <b>{symbol} {format_money(t['amount'])}</b>
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
+
+    else:
+        st.info("No transactions yet. Add your first transaction!")
+
+# =====================================================
+# RECORD A TRANSACTION
+# =====================================================
+
+with record_tab:
+
+    st.subheader("➕ Record a Transaction")
+
+    st.write("Enter the details of your income or expenses.")
+
+    with st.form("transaction_form", clear_on_submit=True):
+
+        transaction_type = st.radio(
+            "Transaction Type",
+            ["Income", "Expense"],
+            horizontal=True
+        )
+
+        transaction_name = st.text_input(
+            "Transaction Name",
+            placeholder="e.g. Lunch, Allowance, Books..."
+        )
+
+        amount = st.number_input(
+            "Amount (IDR)",
+            min_value=0,
+            max_value=1000000000,
+            value=0,
+            step=1000
+        )
+
+        if transaction_type == "Income":
+
+            category = st.selectbox(
+                "Income Category",
+                [
+                    "Allowance",
+                    "Gift",
+                    "Part-time Work",
+                    "Scholarship",
+                    "Savings",
+                    "Other Income"
+                ]
+            )
+
+        else:
+
+            category = st.selectbox(
+                "Expense Category",
+                [
+                    "Food & Drinks",
+                    "Transportation",
+                    "School Supplies",
+                    "Entertainment",
+                    "Shopping",
+                    "Subscriptions",
+                    "Other Expenses"
+                ]
+            )
+
+        transaction_date = st.date_input(
+            "Transaction Date",
+            value=date.today()
+        )
+
+        description = st.text_area(
+            "Description (Optional)",
+            placeholder="Write some details..."
+        )
+
+        submit_transaction = st.form_submit_button(
+            "✨ SAVE TRANSACTION",
+            use_container_width=True
+        )
+
+        if submit_transaction:
+
+            if not transaction_name.strip():
+
+                st.warning("Please enter a transaction name.")
+
+            elif amount <= 0:
+
+                st.warning("Please enter an amount greater than zero.")
+
+            else:
+
+                st.session_state.transaction_counter += 1
+
+                new_transaction = {
+                    "id": st.session_state.transaction_counter,
+                    "date": transaction_date,
+                    "type": transaction_type,
+                    "name": transaction_name.strip(),
+                    "category": category,
+                    "amount": int(amount),
+                    "description": description.strip()
+                }
+
+                st.session_state.transactions.append(
+                    new_transaction
+                )
+
+                st.success("🎉 Transaction saved successfully!")
+
+                st.balloons()
+
+                st.rerun()
+
+# =====================================================
+# TRANSACTION HISTORY
+# =====================================================
+
+with history_tab:
+
+    st.subheader("📜 Transaction History")
+
+    st.write("All your recorded income and expenses.")
+
+    if st.session_state.transactions:
+
+        search = st.text_input(
+            "🔎 Search Transactions",
+            placeholder="Search by name or category..."
+        )
+
+        type_filter = st.selectbox(
+            "Filter by Type",
+            [
+                "All",
+                "Income",
+                "Expense"
+            ]
+        )
+
+        filtered = st.session_state.transactions.copy()
+
+        if type_filter != "All":
+
+            filtered = [
+                t for t in filtered
+                if t["type"] == type_filter
+            ]
+
+        if search.strip():
+
+            filtered = [
+                t for t in filtered
+                if search.lower() in t["name"].lower()
+                or search.lower() in t["category"].lower()
+            ]
+
+        filtered.sort(
+            key=lambda x: (x["date"], x["id"]),
+            reverse=True
+        )
+
+        st.write(f"**Showing {len(filtered)} transaction(s)**")
+
+        for t in filtered:
+
+            col1, col2 = st.columns([5, 1])
+
+            with col1:
+
+                if t["type"] == "Income":
+                    color = "#34d399"
+                    sign = "+"
+                    icon = "🟢"
+                else:
+                    color = "#fb7185"
+                    sign = "-"
+                    icon = "🔴"
+
+                st.markdown(
+                    f"""
+                    <div class="transaction-card">
+                        <b>{icon} {t['name']}</b>
+                        <br>
+                        <span class="small-caption">
+                            {t['category']} · {t['date']}
+                        </span>
+                        <br>
+                        <span style="color:{color};font-weight:bold;">
+                            {sign} {format_money(t['amount'])}
+                        </span>
+                        <br>
+                        <span class="small-caption">
+                            {t['description']}
+                        </span>
+                    </div>
+                    """,
+                    unsafe_allow_html=True
+                )
+
+            with col2:
+
+                if st.button(
+                    "🗑️ Delete",
+                    key=f"delete_{t['id']}"
+                ):
+
+                    st.session_state.transactions = [
+                        x for x in st.session_state.transactions
+                        if x["id"] != t["id"]
+                    ]
+
+                    st.rerun()
+
+    else:
+
+        st.info("You haven't recorded any transactions yet.")
+
+# =====================================================
+# YOUR DATA
+# =====================================================
+
+with data_tab:
+
+    st.subheader("📊 Your Financial Data")
+
+    st.write("View your financial records and download your data.")
+
+    income, expenses, balance = get_totals()
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+
+        st.metric(
+            "📈 Total Income",
+            format_money(income)
+        )
+
+    with col2:
+
+        st.metric(
+            "📉 Total Expenses",
+            format_money(expenses)
+        )
+
+    st.metric(
+        "💰 Current Balance",
+        format_money(balance)
+    )
+
+    st.divider()
+
+    st.subheader("📋 Complete Transaction Data")
+
+    if st.session_state.transactions:
+
+        df = get_dataframe()
+
+        display_df = df.drop(columns=["id"]).copy()
+
+        display_df["date"] = display_df["date"].astype(str)
+
+        st.dataframe(
+            display_df,
+            use_container_width=True,
+            hide_index=True
+        )
+
+        st.divider()
+
+        st.subheader("📥 Download Your Transactions")
+
+        st.write(
+            "Download your financial records as a CSV file "
+            "to keep or open in Excel."
+        )
+
+        csv_buffer = io.StringIO()
+
+        df_export = df.drop(columns=["id"]).copy()
+
+        df_export["date"] = df_export["date"].astype(str)
+
+        df_export.to_csv(
+            csv_buffer,
+            index=False,
+            quoting=csv.QUOTE_MINIMAL
+        )
+
+        st.download_button(
+            label="📥 DOWNLOAD TRANSACTIONS CSV",
+            data="\ufeff" + csv_buffer.getvalue(),
+            file_name=f"my_transactions_{date.today()}.csv",
+            mime="text/csv",
+            use_container_width=True
+        )
+
+    else:
+
+        st.info("Your transaction data will appear here once you add transactions.")
+
+        st.download_button(
+            label="📥 DOWNLOAD EMPTY CSV TEMPLATE",
+            data="date,type,name,category,amount,description\n",
+            file_name="student_money_template.csv",
+            mime="text/csv",
+            use_container_width=True
+        )
+
+# =====================================================
+# FOOTER
+# =====================================================
+
+st.divider()
+
+st.markdown("""
+<div style="text-align:center; padding:20px;">
+
+    <h3>💜 Your Money, Your Future</h3>
+
+    <p style="color:#c4b5fd;">
+        Save wisely. Spend carefully. Achieve your goals.
+    </p>
+
+    <p style="color:#a78bfa;">
+        ✨ STUDENT MONEY MANAGER ✨
+    </p>
+
+</div>
+""", unsafe_allow_html=True)
